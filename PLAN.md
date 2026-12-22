@@ -15,13 +15,13 @@ Everything below follows from those two jobs. Sections marked **❓ Decision** n
 | **Language** | **TypeScript everywhere**: frontend and backend, on **Node.js** (LTS) |
 | **Frontend** | React components + Tailwind, inside **Astro** or **Next.js** (the design team decides, §4a) |
 | **Backend** | TypeScript server routes inside the same framework (Astro endpoints or Next.js route handlers), running in the same Cloud Run container. No separate API server (§4b) |
-| **Database** | **Cloud SQL for PostgreSQL**, accessed with **Drizzle ORM** |
+| **Database** | **Firestore** (Native mode), accessed from the server with the official Node.js client; **Zod** schemas define the data (§4c) |
 | **Email** | **Resend** (automated emails); **Cloudflare Email Routing** (team inbox) |
 | **Admin access** | Google **Identity-Aware Proxy** in front of the `admin` Cloud Run service |
 | **CI/CD** | **GitHub Actions** → Artifact Registry → Cloud Run |
 | **Domain / DNS** | **Cloudflare** |
 
-## 0. Decisions so far (updated 2026-11-22)
+## 0. Decisions so far (updated 2026-12-22)
 
 | Topic | Decision |
 |---|---|
@@ -32,7 +32,7 @@ Everything below follows from those two jobs. Sections marked **❓ Decision** n
 | Hosting | **Google Cloud Run** runs everything: the public site, its backend and the admin app, as containers (see §4) |
 | Backend language | **TypeScript on Node.js**, the same language as the frontend (see §4b) |
 | Sign-up | A form on the site that writes to a GCP database (see §4) |
-| Database | **Cloud SQL for PostgreSQL** (SQL) |
+| Database | **Firestore**, chosen over Cloud SQL to save money: Cloud SQL bills around the clock, while Firestore bills per use and should fit in its free tier (see §4c) |
 | Email | **Resend** free tier (3,000/month, 100/day), sending from the club domain. Decision emails go out in daily batches |
 | Team inbox | **Cloudflare Email Routing** (free): `hello@` etc. forward to organizers' inboxes; replies sent as `hello@` through Gmail "Send mail as" using Resend SMTP |
 | Domain / DNS | Registered at or moved to **Cloudflare** (needed for Email Routing). Name ❓ |
@@ -138,7 +138,7 @@ Open to other schools, no cap, no waitlist (decided). ❓ **Decision:** Is there
 GitHub (main / PRs)
    │  GitHub Actions: build container → Artifact Registry → deploy
    ▼                 (keyless auth via Workload Identity Federation)
-Cloud Run "web" ──── public site + POST /api/apply ──► Cloud SQL PostgreSQL
+Cloud Run "web" ──── public site + POST /api/apply ──► Firestore
    │                                                       ▲
    │ custom domain (Firebase Hosting rewrite               │
    │  or Cloud Run domain mapping)                         │
@@ -150,19 +150,19 @@ Resend ───────────── confirmation + decision emails
 
 | Job | Service | Notes |
 |---|---|---|
-| Site + form API | **Cloud Run** (`web` service) | One container. Scales to zero when idle. Can raise the minimum to 1 instance during the application window to avoid slow first loads |
+| Site + form API | **Cloud Run** (`web` service) | One container. Scales to zero when idle. Keep the minimum at 0 instances to stay in the free tier; an always-on instance avoids slow first loads but costs roughly $10/month. Cap the maximum at about 5 to limit surprise costs |
 | Organizer review | **Cloud Run** (`admin` service) + **Identity-Aware Proxy** | IAP limits access to a list of organizer Google accounts, so the app needs no login code. Lists, filters, sets accepted/rejected, exports CSV |
-| Database | **Cloud SQL for PostgreSQL** | Smallest instance with automated backups and deletion protection. Cloud Run connects through its built-in Cloud SQL connection; no IP allowlists. See §4c |
-| Container images | **Artifact Registry** | |
+| Database | **Firestore** (Native mode) | No server to run and no idle cost. Cloud Run signs in with its service account, so there is no database password. Scheduled backups and delete protection on. See §4c |
+| Container images | **Artifact Registry** | Add a cleanup policy that deletes old images, so storage stays small |
 | PR previews | Cloud Run **revision tags** | Each PR is deployed as a tagged revision that gets its own URL and no live traffic |
 | Custom domain + CDN | **Firebase Hosting** rewrite to Cloud Run *(recommended)*, or Cloud Run domain mapping | Firebase Hosting gives free SSL and caches the static pages |
 | Secrets | **Secret Manager** | Email API key; never committed to the repo |
 | Email | **Resend** (decided), sending from the club's own domain | GCP has no built-in transactional email service. See §4d |
-| Cost safety | **Billing budget alerts** | Alert well below the credit amount |
+| Cost safety | **Billing budget alerts** | Start with a $10 alert (§10); any charge near that means something is misconfigured |
 
-**Estimated cost:** about $15–30/month, most of it the Cloud SQL instance, which runs around the clock. The Google credit covers it. Stop or delete the instance after the May cleanup so it doesn't keep using credit.
+**Estimated cost:** about $0–2/month for Google Cloud at our size (hundreds of applications), down from about $15–30/month with Cloud SQL. Cloud Run and Firestore should both stay within their free tiers; backups, the preview database and stored container images may add a few cents. The domain (about $10–15/year) is separate.
 
-**Until the credit arrives:** build and test locally (Postgres in Docker) and on Cloud Run's free tier. Create the Cloud SQL instance only once the credit is applied, or at the start of M3 at the latest; without credit it costs about $15–30/month. If the credit is denied, either pay that from the club budget or switch the database to Firestore (free tier).
+**The credit is no longer a blocker:** the project can launch without it. A billing account is still required. If the credit arrives, it covers any small charges and optional extras such as an always-on instance.
 
 **Credit checklist (once granted):** Confirm the amount, the **expiry date** (it must cover the event in April and the cleanup in May), which billing account it's applied to (a club-owned one, with at least two organizers as owners), and whether it excludes any services.
 
@@ -172,7 +172,7 @@ Resend ───────────── confirmation + decision emails
 
 ### 4a. Frontend framework: decided by the design team
 
-The design team's vision for the site decides between two frameworks. Everything else in this plan (GCP, Cloud Run, Cloud SQL, Drizzle, Resend, Cloudflare, the IAP-protected admin) is the same either way.
+The design team's vision for the site decides between two frameworks. Everything else in this plan (GCP, Cloud Run, Firestore, Resend, Cloudflare, the IAP-protected admin) is the same either way.
 
 | | **Option 1: Astro + React components** | **Option 2: Next.js** |
 |---|---|---|
@@ -202,8 +202,8 @@ The backend is written in **TypeScript** and runs on **Node.js** (current LTS) i
 
 | Concern | Tool |
 |---|---|
-| Database access + migrations | **Drizzle ORM** (`drizzle-kit` for migrations) with the `pg` driver |
-| Input validation | **Zod**: one schema validates the form in the browser and again on the server |
+| Database access | **`@google-cloud/firestore`**, the official Node.js client, used only on the server |
+| Input validation | **Zod**: one schema validates the form in the browser and again on the server, and defines the TypeScript types for stored documents |
 | Email | **Resend** Node SDK, with email templates written as React components (**React Email**) |
 | Spam protection | Cloudflare **Turnstile** (free) on the application form, plus per-IP rate limiting |
 | Secrets | Read from environment variables, which Cloud Run fills from **Secret Manager** |
@@ -223,41 +223,43 @@ The backend is written in **TypeScript** and runs on **Node.js** (current LTS) i
 
 **Why not a separate backend** (e.g. Python/FastAPI, Go or a standalone Express API): it would mean a second language, a second service to deploy and duplicated validation, for a backend that is a handful of routes. If something heavy is needed later, it can be added as its own Cloud Run service without changing the rest.
 
-### 4c. Database details (Cloud SQL for PostgreSQL)
+### 4c. Database details (Firestore)
 
-- **Why PostgreSQL over MySQL:** both work on Cloud SQL. Postgres has better support for constraints, enums and JSON, and Node libraries default to it.
-- **Instance:** the smallest shared-core instance is enough for hundreds of applications. Turn on automated daily backups, point-in-time recovery and deletion protection.
-- **Connecting from Cloud Run:** use the built-in Cloud SQL connection (Unix socket) and keep the database password in Secret Manager. IAM database login is possible later.
-- **Connection limits:** small instances allow few connections. Cap Cloud Run at about 5 instances and give each a pool of 2–5 connections.
-- **Schema and migrations:** use [Drizzle ORM](https://orm.drizzle.team), which is TypeScript, close to plain SQL, and keeps migrations in the repo. Migrations run as a step in the deploy workflow, before the new version goes live.
-- **Environments:** production and preview use **separate databases** on the same instance (`hackaugie` and `hackaugie_preview`). PR previews must never touch real applicant data.
-- **Local development:** Postgres in Docker (`docker compose up`).
-- **Ad-hoc queries:** organizers with access can query directly in Cloud SQL Studio in the console. The `admin` app remains the normal review tool.
+- **Why Firestore over Cloud SQL:** cost. A Cloud SQL instance runs, and bills, around the clock. Firestore has no idle charge, and its free tier (1 GiB stored, 50,000 reads and 20,000 writes per day) is far more than hundreds of applications need.
+- **What we give up:** no SQL, joins or built-in text search, and the database doesn't enforce columns or types. At this size the `admin` app can load all applications and search or filter them in memory (one read per application). Zod checks every document before it is written.
+- **Setup:** one Firestore database in **Native mode**, in the same region as Cloud Run (`us-central1`). **The location can't be changed later.** Turn on delete protection and daily scheduled backups (backups aren't in the free tier, but cost cents at this size).
+- **Access:** only the server talks to Firestore, using the Cloud Run service account; there is no password to store. The browser never connects directly, and Firestore security rules **deny all** client access.
+- **One application per email:** Firestore has no unique columns, so the document ID is a SHA-256 hash of the trimmed, lowercased email. Saving with `create()` fails if that ID already exists, even if two submissions arrive at once.
+- **Decisions:** set status and reviewer in a transaction, so two organizers can't silently overwrite each other.
+- **Schema changes:** no migration step in deploys. New fields are optional or have defaults in the Zod schema; larger changes use a one-off script kept in the repo. Any composite indexes live in `firestore.indexes.json` and are deployed by the workflow.
+- **Environments:** production uses the `(default)` database, which gets the free tier. PR previews use a separate `preview` database (no free tier, but cents at most) under **their own service account with access to that database only**. PR previews must never touch real applicant data.
+- **Local development and tests:** the **Firestore emulator** (needs Java; no Google account or cost).
+- **Ad-hoc queries:** organizers with access can browse and filter in the Firestore page of the Google Cloud console. For heavier analysis, use the CSV export in a spreadsheet. The `admin` app remains the normal review tool.
 
-**Draft `applications` table**
+**Draft `applications` collection** (one document per applicant)
 
-| Column | Type | Notes |
+| Field | Type | Notes |
 |---|---|---|
-| `id` | uuid, primary key | |
-| `created_at`, `updated_at` | timestamptz | |
-| `first_name`, `last_name` | text | |
-| `email` | text, unique, case-insensitive | One application per email |
-| `school`, `major` | text | |
-| `level_of_study` | enum | MLH list (high school, undergraduate, graduate, …) |
-| `graduation_year` | int | |
-| `country` | text | MLH requires country of residence |
-| `is_18_or_older` | boolean | Pending the age-policy decision |
-| `experience` | enum | none / beginner / intermediate / advanced |
-| `shirt_size` | enum | |
-| `dietary`, `accessibility` | text, nullable | |
-| `has_team`, `teammates` | boolean, text | |
-| `goals`, `heard_about`, `links` | text, nullable | |
-| `coc_agreed_at`, `mlh_share_agreed_at` | timestamptz | When each required agreement was given |
-| `mlh_email_opt_in`, `media_release` | boolean | |
-| `status` | enum | `submitted` → `accepted` / `rejected` / `withdrawn`; later `checked_in` |
-| `reviewed_by`, `reviewed_at`, `review_notes` | text, timestamptz, text | Organizer from IAP identity |
+| *(document ID)* | string | SHA-256 hash of the normalized email |
+| `createdAt`, `updatedAt` | timestamp | |
+| `firstName`, `lastName` | string | |
+| `email` | string | Trimmed and lowercased |
+| `school`, `major` | string | |
+| `levelOfStudy` | string (fixed list) | MLH list (high school, undergraduate, graduate, …) |
+| `graduationYear` | number | |
+| `country` | string | MLH requires country of residence |
+| `is18OrOlder` | boolean | Pending the age-policy decision |
+| `experience` | string (fixed list) | none / beginner / intermediate / advanced |
+| `shirtSize` | string (fixed list) | |
+| `dietary`, `accessibility` | string or null | |
+| `hasTeam`, `teammates` | boolean, string or null | |
+| `goals`, `heardAbout`, `links` | string or null | |
+| `cocAgreedAt`, `mlhShareAgreedAt` | timestamp | When each required agreement was given |
+| `mlhEmailOptIn`, `mediaRelease` | boolean | |
+| `status` | string (fixed list) | `submitted` → `accepted` / `rejected` / `withdrawn`; later `checked_in` |
+| `reviewedBy`, `reviewedAt`, `reviewNotes` | string, timestamp, string (or null) | Organizer from IAP identity |
 
-A small `email_log` table records each confirmation or decision email sent, so nobody gets emailed twice.
+A small `emailLog` collection records each confirmation or decision email. Its document ID is the application ID plus the email type (e.g. `<id>_accepted`), created as `pending` before sending and marked `sent` afterwards. Retries reuse that ID as Resend's idempotency key, so nobody gets emailed twice.
 
 ### 4d. Email
 
@@ -273,7 +275,7 @@ Two separate needs:
 | Mailgun | ~100/day | Paid plans | Mature, more complex |
 | Amazon SES | Pay per use (~$0.10/1,000) | — | Cheapest, but it's AWS |
 
-The 100/day limit matters on decision day. The admin app sends decisions in batches of up to 100/day, and the `email_log` table prevents duplicates. If a faster send is needed, pay for one month of Resend (~$20) around Feb 20.
+The 100/day limit matters on decision day. The admin app sends decisions in batches of up to 100/day, and the `emailLog` collection prevents duplicates. If a faster send is needed, pay for one month of Resend (~$20) around Feb 20.
 
 **2. A team inbox** (e.g. `hello@` / `team@` on the domain, for sponsors and questions)
 
@@ -297,7 +299,7 @@ website/
 │   ├── layouts/          # shared page shell (nav, footer, <head>)
 │   ├── components/       # Hero, FAQItem, ScheduleTable, SponsorGrid, …
 │   ├── (api routes)      # backend: src/pages/api (Astro) or src/app/api (Next.js)
-│   ├── server/           # backend logic: db/ (Drizzle schema + queries), email/, validation/
+│   ├── server/           # backend logic: db/ (Firestore client, Zod schemas, queries), email/, validation/
 │   ├── content/          # Markdown/JSON that organizers edit
 │   │   ├── faq.md
 │   │   ├── schedule.json
@@ -305,6 +307,8 @@ website/
 │   └── styles/
 ├── admin/                # admin review area, deployed as the separate Cloud Run "admin" service
 ├── public/               # images, logo, favicon, sponsor logos
+├── firestore.rules       # denies all direct browser access
+├── firestore.indexes.json # composite indexes, if any are needed
 ├── Dockerfile            # container for the Cloud Run "web" service
 ├── .github/workflows/    # CI checks, PR preview deploys, production deploy to Cloud Run
 ├── PLAN.md
@@ -329,14 +333,14 @@ website/
 | M0b | Nov 29 | Framework choice | Design team shares references + Home sketch; Astro or Next.js chosen (§4a) |
 | M1 | Dec 6 | Skeleton | Project in the chosen framework, layout, nav/footer, Dockerfile, CI, deploy to Cloud Run, PR previews |
 | M2 | Dec 13 | Content | Home, About, FAQ, Code of Conduct, Sponsors, Get Involved (placeholder copy is fine) |
-| M3 | Dec 27 | Application form | `/apply` → Cloud SQL, confirmation email, `admin` service behind IAP, CSV export |
+| M3 | Dec 27 | Application form | `/apply` → Firestore, confirmation email, `admin` service behind IAP, CSV export |
 | M4 | **Jan 3** | **Launch** | Site live on the real domain, applications open |
 | M5 | Mar | Pre-event | Schedule, tracks/prizes, accepted-hacker info page, Discord |
 | M6 | Apr 25 | Event & after | Live schedule, judging info, then winners/gallery and recap |
 
 ## 8. Open questions for the team
 
-1. **Google credit:** Request submitted? When is a decision expected? Once granted: amount, expiry date, billing account, excluded services.
+1. **Google credit** (nice to have, no longer blocking): Request submitted? When is a decision expected? Once granted: amount, expiry date, billing account, excluded services.
 2. **GCP owners:** Who besides the project lead gets owner access to the GCP project?
 3. **Domain name:** Which domain, and who will register it? This blocks email setup.
 4. **Frontend framework:** What is the design team's vision (reference sites, Home sketch)? This decides Astro or Next.js (§4a).
@@ -362,4 +366,5 @@ website/
 3. Add at least one other organizer as **Owner**.
 4. Set a **budget alert** (e.g. $10) on the billing account.
 5. Pick a region: `us-central1` recommended.
-6. Share the **project ID** and region so the deploy workflow can be configured. The workflow setup (Artifact Registry, Workload Identity Federation, service accounts) can then be scripted.
+6. Create the **Firestore** database: Native mode, ID `(default)`, same region (permanent), delete protection on, daily backups scheduled.
+7. Share the **project ID** and region so the deploy workflow can be configured. The workflow setup (Artifact Registry, Workload Identity Federation, service accounts) can then be scripted.

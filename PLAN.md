@@ -158,7 +158,7 @@ Resend ───────────── confirmation + decision emails
 | Custom domain + CDN | **Firebase Hosting** rewrite to Cloud Run *(recommended)*, or Cloud Run domain mapping | Firebase Hosting gives free SSL and caches the static pages |
 | Secrets | **Secret Manager** | Email API key; never committed to the repo |
 | Email | **Resend** (decided), sending from the club's own domain | GCP has no built-in transactional email service. See §4d |
-| Cost safety | **Billing budget alerts** | Alert well below the credit amount |
+| Cost safety | **Billing budget alerts** | Start with a $10 alert (§10); any charge near that means something is misconfigured |
 
 **Estimated cost:** about $0–2/month for Google Cloud at our size (hundreds of applications), down from about $15–30/month with Cloud SQL. Cloud Run and Firestore should both stay within their free tiers; backups, the preview database and stored container images may add a few cents. The domain (about $10–15/year) is separate.
 

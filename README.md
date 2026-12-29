@@ -18,11 +18,22 @@ npm run dev        # in another
 | Command | Does |
 |---|---|
 | `npm test` | Starts the emulator and runs all tests. Stop `npm run emulator` first; both use port 8080 |
+| `npm run test:e2e` | Fills in the form in a real browser. Run `npx playwright install chromium` once first. Also uses port 8080 |
 | `npm run typecheck` | Checks types |
 | `npm run build` | Production build |
 
 ## Backend
 
 - `POST /api/apply` takes the form as JSON plus a `turnstileToken`. The fields are in `src/server/validation/application.ts`. Turnstile tokens work once, so the form must get a new one after any error.
+- `GET /api/schools?q=` suggests schools from [MLH's list](https://github.com/MLH/mlh-policies/blob/main/schools.csv), saved in `src/server/schools.json`.
 - `GET /api/health` returns `{"ok":true}`.
 - Settings are listed in `.env.example`.
+
+## Container
+
+```sh
+docker build -t hackaugie-web .
+docker run --rm -p 8080:8080 hackaugie-web
+```
+
+This is the image for the Cloud Run `web` service. It holds no settings or keys; Cloud Run supplies them. Saving an application needs Firestore, so use `npm run dev` for local work on the form.

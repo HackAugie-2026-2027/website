@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+/* Placeholder colors until the branding is ready. Change them here. */
+@theme {
+  --color-brand: #1d3f8f;
+  --color-brand-dark: #152e69;
+  --color-ink: #17202e;
+  --color-muted: #525e70;
+  --color-line: #7b8798;
+  --color-error: #b3261e;
+}
+
+body {
+  background: #fff;
+  color: var(--color-ink);
+}

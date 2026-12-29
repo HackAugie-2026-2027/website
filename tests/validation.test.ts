@@ -31,10 +31,16 @@ describe("application form", () => {
     expect(accepts({ mediaRelease: undefined })).toBe(false);
   });
 
-  it("records age without blocking minors", () => {
-    expect(accepts({ is18OrOlder: false })).toBe(true);
-    expect(accepts({ is18OrOlder: undefined })).toBe(false);
+  it("requires age without turning away under-18s", () => {
+    expect(accepts({ age: 16 })).toBe(true);
+    expect(accepts({ age: 12 })).toBe(false);
+    expect(accepts({ age: undefined })).toBe(false);
   });
+
+  it.each(["6055550100", "+44 20 7946 0958", "605-555-0100"])(
+    "accepts the phone number %s",
+    (phone) => expect(accepts({ phone })).toBe(true),
+  );
 
   it.each([
     { email: "nope" },
@@ -43,6 +49,8 @@ describe("application form", () => {
     { shirtSize: "huge" },
     { graduationYear: "2028" },
     { country: "USA" },
+    { phone: "call me" },
+    { phone: "12345" },
   ])("rejects %o", (overrides) => {
     expect(accepts(overrides)).toBe(false);
   });

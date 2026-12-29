@@ -4,8 +4,9 @@ const nextConfig: NextConfig = {
   // Self-contained server output for the Cloud Run container.
   output: "standalone",
   poweredByHeader: false,
-  // Keep `next dev` from adding an AGENTS.md to the repo.
+  // These two keep Next.js from adding an AGENTS.md to the repo.
   agentRules: false,
+  experimental: { agentUpgrade: false },
   serverExternalPackages: ["@google-cloud/firestore"],
 };
 

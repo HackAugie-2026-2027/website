@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { applicationId } from "@/server/db/applications";
 import { clientIp, createRateLimiter } from "@/server/rate-limit";
+import { searchSchools } from "@/server/schools";
 import { verifyTurnstile } from "@/server/turnstile";
 
 afterEach(() => {
@@ -26,6 +27,15 @@ it("limits each key and resets after the window", () => {
   ]);
   now = 100;
   expect(allow("a")).toBe(true);
+});
+
+it("suggests schools, best matches first", () => {
+  expect(searchSchools("augustana")[0]).toMatch(/^Augustana/);
+  expect(searchSchools("dakota SOUTH university")).toContain(
+    "University of South Dakota",
+  );
+  expect(searchSchools("a")).toEqual([]);
+  expect(searchSchools("university")).toHaveLength(10);
 });
 
 it("ignores forged X-Forwarded-For entries", () => {

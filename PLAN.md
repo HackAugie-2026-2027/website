@@ -37,7 +37,7 @@ Everything below follows from those two jobs. Sections marked **❓ Decision** n
 | Team inbox | **Cloudflare Email Routing** (free): `hello@` etc. forward to organizers' inboxes; replies sent as `hello@` through Gmail "Send mail as" using Resend SMTP |
 | Domain / DNS | Registered at or moved to **Cloudflare** (needed for Email Routing). Name ❓ |
 | Frontend framework | **Next.js**, chosen 2026-12-28 as the default in §4a |
-| Age | The form records whether an applicant is 18 or older but blocks nobody. ❓ The policy is still undecided |
+| Age | The form asks for age (MLH requires it) and accepts ages 13–99. ❓ The policy for under-18s is still undecided |
 | Photo release | An answer is required; "no" doesn't stop anyone applying |
 | Repeat applications | The first one is kept, and the applicant sees the same thank-you response |
 | Repo/org admin | The project lead controls the GitHub org |
@@ -119,7 +119,7 @@ Keep the form short. Each extra field costs sign-ups.
 - Agreement to the MLH Code of Conduct
 - Agreement to share application data with MLH (MLH Privacy Policy and Contest Terms)
 - Optional opt-in to MLH emails
-- Age, or at least an "I am 18+" confirmation, plus country of residence and level of study, which MLH asks member events to collect
+- Age, phone number, country of residence and level of study, which [MLH requires member events to collect](https://guide.mlh.com/general-information/managing-registrations/registrations)
 
 Open to other schools, no cap, no waitlist (decided). ❓ **Decision:** Is there an age minimum (18+)? Do you need to collect anything about travel?
 
@@ -252,7 +252,8 @@ The backend is written in **TypeScript** and runs on **Node.js** (current LTS) i
 | `levelOfStudy` | string (fixed list) | MLH list (high school, undergraduate, graduate, …) |
 | `graduationYear` | number | |
 | `country` | string | MLH requires country of residence |
-| `is18OrOlder` | boolean | Pending the age-policy decision |
+| `age` | number | Required by MLH (age, not date of birth). The form accepts 13–99; the under-18 policy is undecided |
+| `phone` | string | Required by MLH |
 | `experience` | string (fixed list) | none / beginner / intermediate / advanced |
 | `shirtSize` | string (fixed list) | |
 | `dietary`, `accessibility` | string or null | |

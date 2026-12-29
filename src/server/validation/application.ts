@@ -16,6 +16,9 @@ export const LEVELS_OF_STUDY = [
   "prefer_not_to_answer",
 ] as const;
 
+export const MIN_AGE = 13;
+export const MAX_AGE = 99;
+
 export const EXPERIENCE_LEVELS = [
   "none",
   "beginner",
@@ -52,6 +55,11 @@ export const applicationFormSchema = z
     firstName: requiredText(100),
     lastName: requiredText(100),
     email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+    phone: z
+      .string()
+      .trim()
+      .max(30)
+      .regex(/^\+?(?:[\s().-]*\d){7,15}$/, "Enter a valid phone number"),
     school: requiredText(200),
     major: requiredText(200),
     levelOfStudy: z.enum(LEVELS_OF_STUDY),
@@ -59,8 +67,9 @@ export const applicationFormSchema = z
     country: z
       .string()
       .regex(/^[A-Z]{2}$/, "Use a two-letter country code"),
-    // Recorded only. The age policy is undecided, so "no" blocks nobody.
-    is18OrOlder: z.boolean(),
+    // MLH requires age. Whether under-18s may attend is undecided, so they
+    // are not turned away here.
+    age: z.number().int().min(MIN_AGE).max(MAX_AGE),
     experience: z.enum(EXPERIENCE_LEVELS),
     shirtSize: z.enum(SHIRT_SIZES),
     dietary: optionalText(500),
@@ -90,12 +99,13 @@ export const applicationSchema = z.strictObject({
   firstName: z.string(),
   lastName: z.string(),
   email: z.email(),
+  phone: z.string(),
   school: z.string(),
   major: z.string(),
   levelOfStudy: z.enum(LEVELS_OF_STUDY),
   graduationYear: z.number().int(),
   country: z.string(),
-  is18OrOlder: z.boolean(),
+  age: z.number().int(),
   experience: z.enum(EXPERIENCE_LEVELS),
   shirtSize: z.enum(SHIRT_SIZES),
   dietary: z.string().nullable(),

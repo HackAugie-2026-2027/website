@@ -6,7 +6,7 @@ The site plan, sitemap, registration fields, tech stack, milestones and open que
 
 ## Run it locally
 
-You need Node.js 24 and Java 21 or newer (for the Firestore emulator). No Google account is needed.
+You need Node.js 24 and Java 25 or newer (for the Firestore emulator). No Google account is needed.
 
 ```sh
 npm install

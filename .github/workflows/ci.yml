@@ -36,3 +36,16 @@ jobs:
           java-version: 25
       - run: npm ci
       - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t web .
+      - name: Check that the container serves the site
+        run: |
+          docker run -d --name web -p 8080:8080 web
+          curl -fsS --retry 10 --retry-delay 1 --retry-all-errors localhost:8080/api/health
+          curl -fsS localhost:8080/apply | grep -q "Apply to HackAugie"

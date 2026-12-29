@@ -25,7 +25,13 @@ Every merge to `main` runs the checks, then deploys to Cloud Run. Until the setu
 3. Add the GitHub variables `EMAIL_FROM` (`HackAugie <noreply@mail.hackaugie.com>`) and `EMAIL_REPLY_TO` (an inbox someone reads).
 4. Run the Deploy workflow again.
 
-Do this before opening applications. Confirmation emails for anyone who applies earlier stay `pending`, and nothing sends them later yet.
+Try to do this before opening applications. Anyone who applies earlier gets their confirmation within about an hour of email starting to work.
+
+## Emails that didn't send
+
+A Cloud Scheduler job retries unsent confirmation emails every hour, up to 50 at a time. To run it now: Cloud Scheduler > `resend-emails` > Force run.
+
+If an email may have gone out but we never got an answer, it is retried for 23 hours, while Resend still blocks duplicates. After that its `status` in the `emailLog` collection becomes `unconfirmed` and it is left alone. Look for it in Resend's email list. If it isn't there, set `status` to `pending` and `unconfirmedSince` to null, and the next run sends it.
 
 ## DNS, with the domain at GoDaddy
 

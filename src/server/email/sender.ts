@@ -13,8 +13,28 @@ export type SendEmail = (email: Email) => Promise<string>;
 
 export class EmailError extends Error {
   override name = "EmailError";
-  constructor(readonly code: string) {
+  constructor(
+    readonly code: string,
+    /** The provider's HTTP status, or null if there was no clear answer. */
+    readonly status: number | null = null,
+  ) {
     super(`Email not sent: ${code}`);
+  }
+
+  /** Whether we can be sure the email did not go out. */
+  get definite(): boolean {
+    if (this.code === "not_configured") return true;
+    const { status } = this;
+    // 409 means another request with the same key exists, so it may have.
+    return status !== null && status >= 400 && status < 500 && status !== 409;
+  }
+
+  /** Whether only this email is affected, so others may still work. */
+  get onlyThisEmail(): boolean {
+    return (
+      this.code === "validation_error" &&
+      (this.status === 400 || this.status === 422)
+    );
   }
 }
 
@@ -28,7 +48,7 @@ export function createResendSender(): SendEmail {
       { from, replyTo: process.env.EMAIL_REPLY_TO || undefined, ...email },
       { idempotencyKey },
     );
-    if (error) throw new EmailError(error.name);
+    if (error) throw new EmailError(error.name, error.statusCode);
     return data.id;
   };
 }

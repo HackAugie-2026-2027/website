@@ -61,7 +61,7 @@ jobs:
       # Cloud Run keeps the old version live if the new one doesn't start.
       - name: Deploy
         run: |
-          settings="FIRESTORE_DATABASE_ID=(default)|TURNSTILE_SITE_KEY=$TURNSTILE_SITE_KEY"
+          settings="FIRESTORE_DATABASE_ID=(default)|TURNSTILE_SITE_KEY=$TURNSTILE_SITE_KEY|TASKS_SERVICE_ACCOUNT=email-retry@$PROJECT.iam.gserviceaccount.com"
           secrets="TURNSTILE_SECRET_KEY=turnstile-secret-key:latest"
           if [ -n "$EMAIL_FROM" ]; then
             settings="$settings|EMAIL_FROM=$EMAIL_FROM|EMAIL_REPLY_TO=$EMAIL_REPLY_TO"

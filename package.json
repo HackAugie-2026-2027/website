@@ -19,6 +19,7 @@
     "@google-cloud/firestore": "^9.4.1",
     "@marsidev/react-turnstile": "^1.8.0",
     "@tailwindcss/postcss": "^4.3.5",
+    "google-auth-library": "^11.4.1",
     "next": "^16.5.3",
     "postcss": "^8.5.35",
     "react": "^19.3.1",

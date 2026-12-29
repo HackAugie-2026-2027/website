@@ -29,6 +29,7 @@ export async function createApplication(
       status: "pending",
       createdAt: application.createdAt,
       lastAttemptAt: null,
+      unconfirmedSince: null,
       sentAt: null,
       resendId: null,
     }),

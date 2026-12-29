@@ -219,6 +219,7 @@ The backend is written in **TypeScript** and runs on **Node.js** (current LTS) i
 | Route | Service | Does |
 |---|---|---|
 | `POST /api/apply` | `web` | Validates the application, saves it, sends the "application received" email |
+| `POST /api/tasks/resend-emails` | `web` | Retries unsent confirmation emails. Called every hour by Cloud Scheduler; nobody else can use it |
 | `GET /api/health` | `web`, `admin` | Health check for Cloud Run |
 | `GET /admin/applications` | `admin` | List and filter applications |
 | `POST /admin/applications/:id/decision` | `admin` | Set accepted or rejected, records the reviewer from IAP |
@@ -264,7 +265,7 @@ The backend is written in **TypeScript** and runs on **Node.js** (current LTS) i
 | `status` | string (fixed list) | `submitted` → `accepted` / `rejected` / `withdrawn`; later `checked_in` |
 | `reviewedBy`, `reviewedAt`, `reviewNotes` | string, timestamp, string (or null) | Organizer from IAP identity |
 
-A small `emailLog` collection records each confirmation or decision email. Its document ID is the application ID plus the email type (e.g. `<id>_accepted`), created as `pending` before sending and marked `sent` afterwards. Retries reuse that ID as Resend's idempotency key, so nobody gets emailed twice.
+A small `emailLog` collection records each confirmation or decision email. Its document ID is the application ID plus the email type (e.g. `<id>_accepted`), created as `pending` before sending and marked `sent` afterwards. An hourly job retries confirmation emails that are still `pending`. Retries reuse that ID as Resend's idempotency key, so nobody gets emailed twice.
 
 ### 4d. Email
 

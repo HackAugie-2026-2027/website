@@ -26,6 +26,7 @@ npm run dev        # in another
 
 - `POST /api/apply` takes the form as JSON plus a `turnstileToken`. The fields are in `src/server/validation/application.ts`. Turnstile tokens work once, so the form must get a new one after any error.
 - `GET /api/schools?q=` suggests schools from [MLH's list](https://github.com/MLH/mlh-policies/blob/main/schools.csv), saved in `src/server/schools.json`.
+- `POST /api/tasks/resend-emails` retries unsent confirmation emails. Cloud Scheduler calls it every hour.
 - `GET /api/health` returns `{"ok":true}`.
 - Settings are listed in `.env.example`.
 

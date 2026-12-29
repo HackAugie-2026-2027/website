@@ -1,5 +1,10 @@
 import type { Firestore } from "@google-cloud/firestore";
-import { emailLogId, markEmailSent, recordEmailAttempt } from "../db/email-log";
+import {
+  claimEmail,
+  emailLogId,
+  markAttemptFailed,
+  markEmailSent,
+} from "../db/email-log";
 import { errorFields, log } from "../log";
 import { EmailError, type SendEmail } from "./sender";
 
@@ -17,34 +22,74 @@ Need to change something, or didn't apply? Reply to this email.
 The HackAugie team
 `;
 
-/** Never throws: if sending fails, the email stays "pending" in emailLog. */
+/**
+ * - sent: done.
+ * - skipped: already sent, or being sent right now.
+ * - unconfirmed: may have been sent too long ago to retry safely.
+ * - failed: this email failed; others may work.
+ * - unavailable: sending isn't working at all right now.
+ */
+export type SendOutcome =
+  | "sent"
+  | "skipped"
+  | "unconfirmed"
+  | "failed"
+  | "unavailable";
+
+async function withTimeout<T>(work: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new EmailError("timeout")),
+      SEND_TIMEOUT_MS,
+    );
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Never throws: an email that fails stays "pending" and is retried later. */
 export async function sendReceivedEmail(
   db: Firestore,
   sendEmail: SendEmail,
   applicationId: string,
   to: string,
-): Promise<void> {
+  now = new Date(),
+): Promise<SendOutcome> {
   const id = emailLogId(applicationId, "received");
-  let timer: NodeJS.Timeout | undefined;
   try {
-    await recordEmailAttempt(db, id, new Date());
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () => reject(new EmailError("timeout")),
-        SEND_TIMEOUT_MS,
+    const claim = await claimEmail(db, id, now);
+    if (claim.result !== "claimed") {
+      if (claim.result === "skip") return "skipped";
+      log("ERROR", "Received email needs a manual check in Resend", {
+        applicationId,
+      });
+      return "unconfirmed";
+    }
+
+    let resendId: string;
+    try {
+      resendId = await withTimeout(
+        sendEmail({ to, subject: SUBJECT, text: TEXT, idempotencyKey: id }),
       );
-    });
-    const resendId = await Promise.race([
-      sendEmail({ to, subject: SUBJECT, text: TEXT, idempotencyKey: id }),
-      timeout,
-    ]);
-    await markEmailSent(db, id, resendId, new Date());
+    } catch (error) {
+      if (error instanceof EmailError && error.definite) {
+        await markAttemptFailed(db, id, claim.previouslyUnconfirmedSince);
+      }
+      throw error;
+    }
+    await markEmailSent(db, id, resendId, now);
+    return "sent";
   } catch (error) {
-    log("ERROR", "Received email not confirmed as sent", {
+    log("WARNING", "Received email not confirmed as sent; will retry", {
       applicationId,
       ...errorFields(error),
     });
-  } finally {
-    clearTimeout(timer);
+    return error instanceof EmailError && error.onlyThisEmail
+      ? "failed"
+      : "unavailable";
   }
 }

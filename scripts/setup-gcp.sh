@@ -35,7 +35,8 @@ step "Turning on services"
 gc services enable run.googleapis.com firestore.googleapis.com \
   firebaserules.googleapis.com artifactregistry.googleapis.com \
   secretmanager.googleapis.com iam.googleapis.com \
-  iamcredentials.googleapis.com sts.googleapis.com
+  iamcredentials.googleapis.com sts.googleapis.com \
+  cloudscheduler.googleapis.com
 
 step "Database (its location, $REGION, is permanent)"
 exists firestore databases describe --database='(default)' ||
@@ -77,7 +78,7 @@ gc artifacts repositories set-cleanup-policies web --location="$REGION" \
   --policy="$POLICY" --no-dry-run >/dev/null
 
 step "Service accounts"
-for name in web-runtime github-deployer; do
+for name in web-runtime github-deployer email-retry; do
   exists iam service-accounts describe "$name@$PROJECT.iam.gserviceaccount.com" ||
     gc iam service-accounts create "$name"
 done
@@ -121,6 +122,14 @@ retry gc iam service-accounts add-iam-policy-binding "$RUNTIME" \
   --member="serviceAccount:$DEPLOYER" --role=roles/iam.serviceAccountUser
 
 URL="$(gc run services describe web --region="$REGION" --format='value(status.url)')"
+step "Hourly retry of unsent emails"
+exists scheduler jobs describe resend-emails --location="$REGION" ||
+  retry gc scheduler jobs create http resend-emails --location="$REGION" \
+    --schedule="15 * * * *" --http-method=POST --attempt-deadline=300s \
+    --uri="$URL/api/tasks/resend-emails" \
+    --oidc-service-account-email="email-retry@$PROJECT.iam.gserviceaccount.com" \
+    --oidc-token-audience=hackaugie-web-tasks
+
 cat <<DONE
 
 Done. The site's address for now: $URL

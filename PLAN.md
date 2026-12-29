@@ -13,15 +13,15 @@ Everything below follows from those two jobs. Sections marked **❓ Decision** n
 |---|---|
 | **Hosting / runtime** | **Google Cloud Run.** The whole site (pages + backend) runs as containers on Cloud Run: a public `web` service and a separate `admin` service |
 | **Language** | **TypeScript everywhere**: frontend and backend, on **Node.js** (LTS) |
-| **Frontend** | React components + Tailwind, inside **Astro** or **Next.js** (the design team decides, §4a) |
-| **Backend** | TypeScript server routes inside the same framework (Astro endpoints or Next.js route handlers), running in the same Cloud Run container. No separate API server (§4b) |
+| **Frontend** | React components + Tailwind, inside **Next.js** (§4a) |
+| **Backend** | TypeScript server routes inside the same framework (Next.js route handlers), running in the same Cloud Run container. No separate API server (§4b) |
 | **Database** | **Firestore** (Native mode), accessed from the server with the official Node.js client; **Zod** schemas define the data (§4c) |
 | **Email** | **Resend** (automated emails); **Cloudflare Email Routing** (team inbox) |
 | **Admin access** | Google **Identity-Aware Proxy** in front of the `admin` Cloud Run service |
 | **CI/CD** | **GitHub Actions** → Artifact Registry → Cloud Run |
 | **Domain / DNS** | **Cloudflare** |
 
-## 0. Decisions so far (updated 2026-12-22)
+## 0. Decisions so far (updated 2026-12-28)
 
 | Topic | Decision |
 |---|---|
@@ -36,7 +36,10 @@ Everything below follows from those two jobs. Sections marked **❓ Decision** n
 | Email | **Resend** free tier (3,000/month, 100/day), sending from the club domain. Decision emails go out in daily batches |
 | Team inbox | **Cloudflare Email Routing** (free): `hello@` etc. forward to organizers' inboxes; replies sent as `hello@` through Gmail "Send mail as" using Resend SMTP |
 | Domain / DNS | Registered at or moved to **Cloudflare** (needed for Email Routing). Name ❓ |
-| Frontend framework | **Depends on the design team's vision:** Astro + React components, or Next.js. Both use TypeScript, React and Tailwind (see §4a) |
+| Frontend framework | **Next.js**, chosen 2026-12-28 as the default in §4a |
+| Age | The form records whether an applicant is 18 or older but blocks nobody. ❓ The policy is still undecided |
+| Photo release | An answer is required; "no" doesn't stop anyone applying |
+| Repeat applications | The first one is kept, and the applicant sees the same thank-you response |
 | Repo/org admin | The project lead controls the GitHub org |
 
 ### Key dates (from the HackAugie 2027 Timeline spreadsheet; weeks start on Sunday)
@@ -126,7 +129,7 @@ Open to other schools, no cap, no waitlist (decided). ❓ **Decision:** Is there
 
 ### Recommendation
 
-- **Site:** TypeScript + React components, using either **Astro** or **Next.js** depending on the design team's vision (see §4a). Either way, it runs as a container on Cloud Run, and content (FAQ, schedule, sponsors) lives in Markdown/JSON files that non-developers can edit through GitHub's web editor.
+- **Site:** TypeScript + React components, using **Next.js** (see §4a). It runs as a container on Cloud Run, and content (FAQ, schedule, sponsors) lives in Markdown/JSON files that non-developers can edit through GitHub's web editor.
 - **Hosting:** **Google Cloud Run** for everything. No Vercel, Netlify, GitHub Pages or Firebase Functions.
 - **Backend:** TypeScript on Node.js, inside the same framework and container as the site (see §4b).
 - **Styling:** Tailwind CSS, or plain CSS with a small set of design tokens (colors, fonts) using Augustana-adjacent branding.
@@ -170,7 +173,9 @@ Resend ───────────── confirmation + decision emails
 
 **Possible later addition:** "Log in with MLH" (MyMLH), so applicants sign in with their MLH account, which pre-fills their profile. It requires MLH OAuth approval.
 
-### 4a. Frontend framework: decided by the design team
+### 4a. Frontend framework: Next.js
+
+**Decided 2026-12-28: Next.js.** The comparison below is kept for reference.
 
 The design team's vision for the site decides between two frameworks. Everything else in this plan (GCP, Cloud Run, Firestore, Resend, Cloudflare, the IAP-protected admin) is the same either way.
 
@@ -197,7 +202,6 @@ The design team's vision for the site decides between two frameworks. Everything
 The backend is written in **TypeScript** and runs on **Node.js** (current LTS) inside the Cloud Run containers. It's the same language as the frontend, so anyone on the web team can work on either side, and types are shared between the form and the database.
 
 **Where it lives:** in the same project as the pages, not in a separate API server.
-- **Astro:** server endpoints in `src/pages/api/*.ts`, using the Node adapter.
 - **Next.js:** route handlers in `src/app/api/*/route.ts` and server actions.
 
 | Concern | Tool |
@@ -295,10 +299,10 @@ The 100/day limit matters on decision day. The admin app sends decisions in batc
 ```
 website/
 ├── src/
-│   ├── pages/ or app/    # one file per route (Astro: src/pages, Next.js: src/app)
+│   ├── app/              # one folder per route
 │   ├── layouts/          # shared page shell (nav, footer, <head>)
 │   ├── components/       # Hero, FAQItem, ScheduleTable, SponsorGrid, …
-│   ├── (api routes)      # backend: src/pages/api (Astro) or src/app/api (Next.js)
+│   ├── app/api/          # backend routes
 │   ├── server/           # backend logic: db/ (Firestore client, Zod schemas, queries), email/, validation/
 │   ├── content/          # Markdown/JSON that organizers edit
 │   │   ├── faq.md
@@ -343,7 +347,7 @@ website/
 1. **Google credit** (nice to have, no longer blocking): Request submitted? When is a decision expected? Once granted: amount, expiry date, billing account, excluded services.
 2. **GCP owners:** Who besides the project lead gets owner access to the GCP project?
 3. **Domain name:** Which domain, and who will register it? This blocks email setup.
-4. **Frontend framework:** What is the design team's vision (reference sites, Home sketch)? This decides Astro or Next.js (§4a).
+4. **Frontend framework:** Decided: Next.js (§4a).
 5. **Inbox addresses:** Which addresses (`hello@`, `sponsors@`, …) and which organizers each forwards to?
 6. Exact event date, venue, and whether it's overnight. The timeline puts this decision at Nov 1–14.
 7. Age minimum (18+, or are minors allowed with a waiver?).
@@ -355,8 +359,8 @@ website/
 ## 9. Next steps
 
 1. Create the GCP project and billing account (see §10), request the credit, and pick a domain.
-2. Design team shares references and a Home sketch; choose Astro or Next.js (M0b).
-3. Scaffold the project in the chosen framework with a Dockerfile and CI (M1).
+2. Design team shares references and a Home sketch (Next.js is chosen).
+3. Scaffold the project in Next.js with a Dockerfile and CI (M1).
 4. Wire up GitHub Actions → Cloud Run deploys, then build content pages and the application form (M2–M3) ahead of the Jan 3 launch.
 
 ## 10. GCP project setup checklist

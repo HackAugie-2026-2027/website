@@ -35,7 +35,7 @@ Everything below follows from those two jobs. Sections marked **❓ Decision** n
 | Database | **Firestore**, chosen over Cloud SQL to save money: Cloud SQL bills around the clock, while Firestore bills per use and should fit in its free tier (see §4c) |
 | Email | **Resend** free tier (3,000/month, 100/day), sending from the club domain. Decision emails go out in daily batches |
 | Team inbox | **Cloudflare Email Routing** (free): `hello@` etc. forward to organizers' inboxes; replies sent as `hello@` through Gmail "Send mail as" using Resend SMTP |
-| Domain / DNS | Registered at **GoDaddy**. DNS moves to **Cloudflare** by changing the nameservers (needed for Email Routing; see `DEPLOY.md`). Name ❓ |
+| Domain / DNS | **`hackaugie.com`**, registered at **GoDaddy** (being transferred to the project lead's account). DNS moves to **Cloudflare** by changing the nameservers (needed for Email Routing; see `DEPLOY.md`) |
 | Frontend framework | **Next.js**, chosen 2026-12-28 as the default in §4a |
 | Age | The form asks for age (MLH requires it) and accepts ages 13–99. ❓ The policy for under-18s is still undecided |
 | Photo release | An answer is required; "no" doesn't stop anyone applying |
@@ -133,7 +133,7 @@ Open to other schools, no cap, no waitlist (decided). ❓ **Decision:** Is there
 - **Hosting:** **Google Cloud Run** for everything. No Vercel, Netlify, GitHub Pages or Firebase Functions.
 - **Backend:** TypeScript on Node.js, inside the same framework and container as the site (see §4b).
 - **Styling:** Tailwind CSS, or plain CSS with a small set of design tokens (colors, fonts) using Augustana-adjacent branding.
-- **Domain:** ❓ Custom domain (e.g. `hackaugie.com`) or a subdomain from the college?
+- **Domain:** `hackaugie.com`.
 
 ### Google Cloud architecture
 
@@ -287,7 +287,7 @@ The 100/day limit matters on decision day. The admin app sends decisions in batc
 - **Cloudflare Email Routing** *(chosen)*: free forwarding to organizers' existing inboxes. Requires the domain's DNS to be on Cloudflare.
 - **Zoho Mail** (free plan for a few users) or **Google Workspace** (~$7/user/month): a real shared mailbox.
 
-**Domain setup:** Send automated mail from a subdomain (e.g. `mail.hackaugie.<tld>`) with `noreply@` as the sender and `hello@` as the reply-to. Add SPF, DKIM and DMARC DNS records, which the provider gives you; university mail filters are strict without them. The domain is registered at **GoDaddy**; its nameservers point to Cloudflare, so DNS, email forwarding and the Resend records live in one place.
+**Domain setup:** Send automated mail from a subdomain (e.g. `mail.hackaugie.com`) with `noreply@` as the sender and `hello@` as the reply-to. Add SPF, DKIM and DMARC DNS records, which the provider gives you; university mail filters are strict without them. The domain is registered at **GoDaddy**; its nameservers point to Cloudflare, so DNS, email forwarding and the Resend records live in one place.
 
 ### Other integrations
 - **Email updates:** Mailchimp / Buttondown free tier, or emails sent from the application database.
@@ -347,7 +347,7 @@ website/
 
 1. **Google credit** (nice to have, no longer blocking): Request submitted? When is a decision expected? Once granted: amount, expiry date, billing account, excluded services.
 2. **GCP owners:** Who besides the project lead gets owner access to the GCP project?
-3. **Domain name:** It's at GoDaddy. What is the name, and who can sign in to change its nameservers? This blocks email setup.
+3. **Domain name:** Decided: `hackaugie.com`. It is being transferred to the project lead's GoDaddy account, which blocks the nameserver change and email setup.
 4. **Frontend framework:** Decided: Next.js (§4a).
 5. **Inbox addresses:** Which addresses (`hello@`, `sponsors@`, …) and which organizers each forwards to?
 6. Exact event date, venue, and whether it's overnight. The timeline puts this decision at Nov 1–14.

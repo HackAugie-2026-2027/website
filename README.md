@@ -29,6 +29,10 @@ npm run dev        # in another
 - `GET /api/health` returns `{"ok":true}`.
 - Settings are listed in `.env.example`.
 
+## Deployment
+
+Merging to `main` deploys to Cloud Run. Setup steps are in [DEPLOY.md](./DEPLOY.md).
+
 ## Container
 
 ```sh
